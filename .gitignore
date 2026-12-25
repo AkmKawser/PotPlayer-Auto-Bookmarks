@@ -1,0 +1,15 @@
+# installed on each PC
+.venv/
+python/
+
+# created while running
+cache/
+__pycache__/
+settings_backup.json
+*.part
+
+# videos and their bookmarks
+test-videos/
+*.mp4
+*.pbf
+*.info.json

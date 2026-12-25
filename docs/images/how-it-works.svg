@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 50 1160 400" font-family="Segoe UI, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#475569"/></marker></defs>
+<rect width="1200" height="500" fill="#ffffff"/>
+<g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#a)">
+<path d="M210 130H266"/><path d="M490 130H916"/><path d="M380 200V296"/><path d="M490 370H546"/><path d="M770 370H826"/><path d="M1040 300V204"/></g>
+<g stroke-width="2.5">
+<rect x="30" y="70" width="180" height="120" rx="14" fill="#e2e8f0" stroke="#475569"/>
+<rect x="270" y="60" width="220" height="140" rx="14" fill="#fef3c7" stroke="#b45309"/>
+<rect x="270" y="300" width="220" height="140" rx="14" fill="#dbeafe" stroke="#1d4ed8"/>
+<rect x="550" y="300" width="220" height="140" rx="14" fill="#ede9fe" stroke="#6d28d9"/>
+<rect x="830" y="300" width="340" height="140" rx="14" fill="#ffe4e6" stroke="#be123c"/>
+<rect x="920" y="60" width="250" height="140" rx="14" fill="#dcfce7" stroke="#15803d"/></g>
+<g text-anchor="middle" fill="#0f172a" font-size="22" font-weight="600">
+<text x="120" y="125">Your video</text><text x="380" y="118">Has chapters?</text><text x="380" y="350">Whisper</text><text x="660" y="350">Local AI (Ollama)</text><text x="1000" y="350">Tidy up</text><text x="1045" y="118">Bookmark file</text></g>
+<g text-anchor="middle" fill="#334155" font-size="17">
+<text x="120" y="155">is never changed</text><text x="380" y="148">in the file, or saved</text><text x="380" y="171">from YouTube</text>
+<text x="380" y="382">turns speech into timed</text><text x="380" y="405">English text</text>
+<text x="660" y="382">finds where topics</text><text x="660" y="405">start and names them</text>
+<text x="1000" y="382">drops repeats, topics that are too</text><text x="1000" y="405">short, and made-up positions</text>
+<text x="1045" y="148">video name + .pbf</text><text x="1045" y="171">loaded by PotPlayer</text></g>
+<g text-anchor="middle" font-size="19" font-weight="700"><text x="703" y="116" fill="#15803d">Yes: use them as they are</text><text x="410" y="256" fill="#b45309">No</text></g>
+</svg>

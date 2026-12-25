@@ -1,0 +1,158 @@
+"""PotPlayer Helper: one window that runs the two scripts."""
+import os
+import pathlib
+import queue
+import re
+import subprocess
+import sys
+import threading
+import tkinter as tk
+from tkinter import filedialog, ttk
+
+HERE = pathlib.Path(__file__).resolve().parent
+PYTHON = pathlib.Path(sys.executable).with_name("python.exe")
+LANGUAGES = {"Detect automatically": None, "Bangla": "bn", "Hindi": "hi", "English": "en"}
+
+
+class App:
+    def __init__(self, root):
+        self.root, self.proc, self.lines = root, None, queue.Queue()
+        root.title("PotPlayer Helper")
+        root.geometry("760x600")
+        root.minsize(620, 520)
+        ttk.Style().configure("Big.TButton", font=("Segoe UI", 11, "bold"), padding=8)
+        main = ttk.Frame(root, padding=16)
+        main.pack(fill="both", expand=True)
+
+        box = ttk.LabelFrame(main, text=" 1. Add bookmarks to videos ", padding=12)
+        box.pack(fill="x")
+        box.columnconfigure(1, weight=1)
+        self.folder, self.language = tk.StringVar(), tk.StringVar(value="Detect automatically")
+        ttk.Label(box, text="Folder").grid(row=0, column=0, sticky="w")
+        ttk.Entry(box, textvariable=self.folder).grid(row=0, column=1, sticky="ew", padx=8)
+        self.browse = ttk.Button(box, text="Browse...", command=self.choose)
+        self.browse.grid(row=0, column=2)
+        ttk.Label(box, text="Language").grid(row=1, column=0, sticky="w", pady=(8, 0))
+        ttk.Combobox(box, textvariable=self.language, values=list(LANGUAGES), state="readonly", width=22).grid(
+            row=1, column=1, sticky="w", padx=8, pady=(8, 0))
+        row = ttk.Frame(box)
+        row.grid(row=2, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        self.start = ttk.Button(row, text="Add bookmarks", style="Big.TButton", command=self.bookmarks)
+        self.start.pack(side="left")
+        self.stop_button = ttk.Button(row, text="Stop", command=self.stop, state="disabled")
+        self.stop_button.pack(side="left", padx=8)
+
+        box = ttk.LabelFrame(main, text=" 2. PotPlayer settings ", padding=12)
+        box.pack(fill="x", pady=12)
+        ttk.Label(box, text="Save bookmarks in .pbf files, and hide the 'Playback paused / resumed' messages.\n"
+                            "Close PotPlayer first.").pack(anchor="w")
+        row = ttk.Frame(box)
+        row.pack(anchor="w", pady=(10, 0))
+        self.apply = ttk.Button(row, text="Apply settings", style="Big.TButton",
+                                command=lambda: self.run("apply_settings.py"))
+        self.apply.pack(side="left")
+        self.undo = ttk.Button(row, text="Undo", command=lambda: self.run("apply_settings.py", "--undo"))
+        self.undo.pack(side="left", padx=8)
+
+        self.now, self.total = tk.StringVar(value="Ready"), tk.StringVar(value="All videos")
+        ttk.Label(main, textvariable=self.now).pack(anchor="w")
+        self.now_bar = ttk.Progressbar(main, maximum=100)
+        self.now_bar.pack(fill="x", pady=(2, 8))
+        ttk.Label(main, textvariable=self.total).pack(anchor="w")
+        self.total_bar = ttk.Progressbar(main, maximum=100)
+        self.total_bar.pack(fill="x", pady=(2, 8))
+        self.log = tk.Text(main, height=8, wrap="word", state="disabled", font=("Nirmala UI", 9))
+        self.log.pack(fill="both", expand=True)
+
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        self.poll()
+
+    def choose(self):
+        folder = filedialog.askdirectory(title="Choose the folder with your videos")
+        if folder:
+            self.folder.set(folder)
+
+    def bookmarks(self):
+        folder = self.folder.get().strip().strip('"')
+        if not folder:
+            self.choose()
+            folder = self.folder.get()
+        if folder:
+            code = LANGUAGES[self.language.get()]
+            self.run("auto_bookmarks.py", folder, *(["--lang", code] if code else []))
+
+    def run(self, script, *args):
+        if self.proc:
+            return
+        self.log.config(state="normal")
+        self.log.delete("1.0", "end")
+        self.log.config(state="disabled")
+        self.now_bar["value"] = self.total_bar["value"] = 0
+        self.now.set("Starting...")
+        self.total.set("All videos")
+        self.busy(True)
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", POTPLAYER_HELPER="1")
+        self.proc = subprocess.Popen([str(PYTHON), str(HERE / script), *args], env=env, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
+                                     errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
+        threading.Thread(target=self.read, args=(self.proc,), daemon=True).start()
+
+    def read(self, proc):
+        for line in proc.stdout:
+            self.lines.put(line.rstrip())
+        proc.wait()
+        self.lines.put(None)
+
+    def poll(self):
+        while not self.lines.empty():
+            line = self.lines.get()
+            if line is None:
+                self.finished()
+            else:
+                self.handle(line)
+        self.root.after(100, self.poll)
+
+    def handle(self, line):
+        m = re.search(r"\]\s+(\d+)%\s+(.*)", line)
+        if m and line.startswith("~"):
+            self.now_bar["value"] = int(m[1])
+            self.now.set(f"{m[1]}%  {m[2]}")
+        elif m and line.startswith("Total"):
+            self.total_bar["value"] = int(m[1])
+            self.total.set(f"All videos: {m[1]}%  {m[2]}")
+        elif line:
+            self.log.config(state="normal")
+            self.log.insert("end", line + "\n")
+            self.log.see("end")
+            self.log.config(state="disabled")
+
+    def finished(self):
+        refused = self.proc.returncode and "apply_settings.py" in self.proc.args[1]
+        self.proc = None
+        self.busy(False)
+        if self.now.get() != "Stopped":
+            self.now.set("Not applied, see below" if refused else "Finished")
+            self.now_bar["value"] = 0 if refused else 100
+
+    def busy(self, on):
+        for b in (self.start, self.browse, self.apply, self.undo):
+            b.config(state="disabled" if on else "normal")
+        self.stop_button.config(state="normal" if on else "disabled")
+
+    def stop(self):
+        if self.proc:
+            self.now.set("Stopped")
+            # /T also ends the helpers this run started, such as ffmpeg
+            subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True,
+                           creationflags=subprocess.CREATE_NO_WINDOW)
+            self.lines.put("Stopped. Finished videos keep their bookmarks; click Add bookmarks to continue.")
+
+    def close(self):
+        self.stop()
+        self.root.destroy()
+
+
+if __name__ == "__main__":
+    window = tk.Tk()
+    App(window)
+    window.mainloop()
