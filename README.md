@@ -23,7 +23,7 @@ These are 6 of the 15 it made, in about 1.5 minutes on an RTX 2060 (12 GB).
 
 ## Features
 
-- Bookmarks a whole folder, including subfolders, or only the videos you select, with progress bars.
+- Bookmarks a whole folder, including subfolders, or only the videos you select. Every video has its own progress bar.
 - Uses existing chapters when a video has them.
 - Never changes a video or overwrites an existing `.pbf` file.
 - Can be stopped and continued later; finished videos are skipped.
@@ -101,7 +101,7 @@ More detail is in [How it works](docs/how-it-works.md). For problems, see [Troub
 ## Limits
 
 - Topic breaks and titles are an AI's best guess. Structured lessons work better than casual talk.
-- Tested with Bangla speech. Whisper supports Hindi, English and many other languages, but they haven't been tested here.
+- Tested with Bangla and Hindi speech, on a few videos. Whisper supports English and many other languages, but they haven't been tested here.
 - Videos with little speech, such as gameplay or music, are skipped.
 - It doesn't download videos.
 

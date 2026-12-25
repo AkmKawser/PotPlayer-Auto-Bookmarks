@@ -79,3 +79,9 @@ Four bookmark options were added: thumbnails, prompt before adding, show the lis
 **Result:** the window now has two buttons, **Folder...** and **Videos...**. Selected videos that already have bookmarks are left alone.
 
 A test failed while another run was using the graphics card, because the topic model couldn't start. The program now waits and tries twice more before it skips a video.
+
+### 11. Clearer progress
+
+**User:** Show the number and the percentage on the progress bars.
+
+**Result:** both bars now show a large percentage and the video count from the start. The bar for all videos used to move only when a video finished; it now moves all the time. A list also shows every video with its own bar, percentage and result.

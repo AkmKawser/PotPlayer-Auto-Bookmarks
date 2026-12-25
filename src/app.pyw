@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from tkinter import filedialog, ttk
 
@@ -20,8 +21,8 @@ class App:
     def __init__(self, root):
         self.root, self.proc, self.lines = root, None, queue.Queue()
         root.title("PotPlayer Helper")
-        root.geometry("760x600")
-        root.minsize(620, 520)
+        root.geometry("760x740")
+        root.minsize(620, 640)
         ttk.Style().configure("Big.TButton", font=("Segoe UI", 11, "bold"), padding=8)
         main = ttk.Frame(root, padding=16)
         main.pack(fill="both", expand=True)
@@ -61,18 +62,69 @@ class App:
         self.undo = ttk.Button(row, text="Undo", command=lambda: self.run("apply_settings.py", "--undo"))
         self.undo.pack(side="left", padx=8)
 
-        self.now, self.total = tk.StringVar(value="Ready"), tk.StringVar(value="All videos")
-        ttk.Label(main, textvariable=self.now).pack(anchor="w")
-        self.now_bar = ttk.Progressbar(main, maximum=100)
-        self.now_bar.pack(fill="x", pady=(2, 8))
-        ttk.Label(main, textvariable=self.total).pack(anchor="w")
-        self.total_bar = ttk.Progressbar(main, maximum=100)
-        self.total_bar.pack(fill="x", pady=(2, 8))
-        self.log = tk.Text(main, height=8, wrap="word", state="disabled", font=("Nirmala UI", 9))
-        self.log.pack(fill="both", expand=True)
+        self.now, self.now_percent, self.now_bar = self.progress_row(main, "Ready")
+        self.total, self.total_percent, self.total_bar = self.progress_row(main, "All videos")
+        self.done = self.count = 0
+        self.started = time.time()
+
+        frame = ttk.Frame(main)
+        frame.pack(fill="both", expand=True, pady=(0, 8))
+        self.table = ttk.Treeview(frame, columns=("video", "progress", "status"), show="headings", height=7,
+                                  selectmode="none")
+        for column, text, width in (("video", "Video", 330), ("progress", "Progress", 170), ("status", "Status", 200)):
+            self.table.heading(column, text=text, anchor="w")
+            self.table.column(column, width=width, stretch=column != "progress", anchor="w")
+        self.table.tag_configure("ok", foreground="#15803d")
+        self.table.tag_configure("skipped", foreground="#b45309")
+        self.table.tag_configure("current", background="#dbeafe")
+        scroll = ttk.Scrollbar(frame, command=self.table.yview)
+        self.table.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        self.table.pack(side="left", fill="both", expand=True)
+
+        self.log = tk.Text(main, height=5, wrap="word", state="disabled", font=("Nirmala UI", 9))
+        self.log.pack(fill="x")
 
         root.protocol("WM_DELETE_WINDOW", self.close)
         self.poll()
+
+    def progress_row(self, parent, text):
+        """A text on the left, a large percentage on the right, and a bar below them."""
+        label, percent = tk.StringVar(value=text), tk.StringVar(value="0%")
+        row = ttk.Frame(parent)
+        row.pack(fill="x")
+        ttk.Label(row, textvariable=label).pack(side="left")
+        ttk.Label(row, textvariable=percent, font=("Segoe UI", 12, "bold")).pack(side="right")
+        bar = ttk.Progressbar(parent, maximum=100)
+        bar.pack(fill="x", pady=(0, 8))
+        return label, percent, bar
+
+    def set_row(self, number, percent=None, status=None, tag=""):
+        row = str(number)
+        if not self.table.exists(row):
+            return
+        if percent is not None:
+            full = round(percent / 10)
+            self.table.set(row, "progress", "\u25a0" * full + "\u25a1" * (10 - full) + f"  {percent}%")
+        if status is not None:
+            self.table.set(row, "status", status)
+        self.table.item(row, tags=(tag,))
+
+    def set_now(self, percent):
+        self.now_bar["value"] = percent
+        self.now_percent.set(f"{int(percent)}%")
+
+    def set_total(self, current=0.0):
+        """Finished videos plus the finished part (0 to 1) of the current one."""
+        part = min(1.0, (self.done + current) / self.count) if self.count else 0.0
+        self.total_bar["value"] = part * 100
+        self.total_percent.set(f"{int(part * 100)}%")
+        text = f"All videos: {self.done} of {self.count} done" if self.count else "All videos"
+        elapsed = time.time() - self.started
+        if 0 < part < 1 and elapsed > 20:
+            left = int(elapsed / part - elapsed)
+            text += f", about {left // 3600} h {left % 3600 // 60} min left" if left >= 3600 else f", about {left // 60 + 1} min left"
+        self.total.set(text)
 
     def choose(self):
         folder = filedialog.askdirectory(title="Choose the folder with your videos")
@@ -109,9 +161,12 @@ class App:
         self.log.config(state="normal")
         self.log.delete("1.0", "end")
         self.log.config(state="disabled")
-        self.now_bar["value"] = self.total_bar["value"] = 0
+        self.table.delete(*self.table.get_children())
+        self.done = self.count = 0
+        self.started = time.time()
+        self.set_now(0)
+        self.set_total()
         self.now.set("Starting...")
-        self.total.set("All videos")
         self.busy(True)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", POTPLAYER_HELPER="1")
         self.proc = subprocess.Popen([str(PYTHON), str(HERE / script), *args], env=env, stdin=subprocess.PIPE,
@@ -141,12 +196,27 @@ class App:
 
     def handle(self, line):
         m = re.search(r"\]\s+(\d+)%\s+(.*)", line)
-        if m and line.startswith("~"):
-            self.now_bar["value"] = int(m[1])
-            self.now.set(f"{m[1]}%  {m[2]}")
+        if line.startswith("@video\t"):
+            number = len(self.table.get_children()) + 1
+            self.table.insert("", "end", iid=str(number), values=(line.split("\t")[1], "", ""))
+            self.set_row(number, 0, "Waiting")
+        elif line.startswith("@result\t"):
+            _, number, tag, status = line.split("\t", 3)
+            self.set_row(number, 100 if tag == "ok" else None, status, tag)
+        elif m and line.startswith("~"):
+            self.set_now(int(m[1]))
+            self.set_total(int(m[1]) / 100)
+            video = re.match(r"video (\d+)/(\d+) (.*?)(?: ETA (.*))?$", m[2])
+            self.now.set(f"Video {video[1]} of {video[2]}: {video[3]}" + (f", {video[4]} left" if video[4] else "")
+                         if video else m[2])
+            if video:
+                left = f", {video[4]} left" if video[4] else ""
+                self.set_row(video[1], int(m[1]), video[3].capitalize() + left, "current")
+                if self.table.exists(video[1]) and video[3] == "starting":
+                    self.table.see(video[1])
         elif m and line.startswith("Total"):
-            self.total_bar["value"] = int(m[1])
-            self.total.set(f"All videos: {m[1]}%  {m[2]}")
+            self.done, self.count = map(int, re.search(r"\((\d+)/(\d+)", m[2]).groups())
+            self.set_total()
         elif line:
             self.log.config(state="normal")
             self.log.insert("end", line + "\n")
@@ -157,9 +227,12 @@ class App:
         refused = self.proc.returncode and "apply_settings.py" in self.proc.args[1]
         self.proc = None
         self.busy(False)
+        for row in self.table.get_children():
+            if not {"ok", "skipped"} & set(self.table.item(row, "tags")):
+                self.set_row(row, status="Not finished")
         if self.now.get() != "Stopped":
             self.now.set("Not applied, see below" if refused else "Finished")
-            self.now_bar["value"] = 0 if refused else 100
+            self.set_now(0 if refused else 100)
 
     def busy(self, on):
         for b in (self.start, self.browse, self.browse_file, self.apply, self.undo):

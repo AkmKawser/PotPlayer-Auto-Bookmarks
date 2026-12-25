@@ -47,6 +47,12 @@ def bar(fraction, label, started=None):
     return f"[{'#' * int(fraction * 20):-<20}] {fraction:4.0%} {label}{eta}"
 
 
+def tell_window(*fields):
+    """Send the window a line it uses to fill its list of videos."""
+    if os.environ.get("POTPLAYER_HELPER"):
+        print("@" + "\t".join(map(str, fields)), flush=True)
+
+
 def show(text, final=False):
     if os.environ.get("POTPLAYER_HELPER"):  # the window reads lines; '~' marks live progress
         print(text if final else "~" + text, flush=True)
@@ -411,18 +417,25 @@ def main():
     speech, topics, failed, done, started = Speech(args.lang), Topics(args.model), [], 0, time.time()
     topics.start()
     try:
+        for video in todo:
+            tell_window("video", video.name)
+        show("Total " + bar(0, f"(0/{len(todo)} videos)"), final=True)
         for n, video in enumerate(todo, 1):
             t0 = time.time()
+            show(bar(0, f"video {n}/{len(todo)} starting"))
             try:
                 count, source = process(video, speech, topics, f"video {n}/{len(todo)}")
                 done += 1
                 result = f"  OK    {video.name}: {count} bookmarks from {source}, {clock(time.time() - t0)}"
+                tell_window("result", n, "ok", f"{count} bookmarks")
             except Problem as e:
                 failed.append((video, str(e)))
                 result = f"  SKIP  {video.name}: {e}"
+                tell_window("result", n, "skipped", f"Skipped: {e}")
             except Exception as e:  # one bad video must not stop the rest of the folder
                 failed.append((video, f"{type(e).__name__}: {e}"))
                 result = f"  ERROR {video.name}: {type(e).__name__}: {e}"
+                tell_window("result", n, "skipped", f"Error: {type(e).__name__}")
             show(result, final=True)
             show("Total " + bar(n / len(todo), f"({n}/{len(todo)} videos)", started if time.time() - started > 20 else None), final=True)
     except KeyboardInterrupt:
