@@ -71,3 +71,11 @@ How this project was planned and built. Requests were made in Bangla and English
 **Result:** the first version looked for a saved setting that turns off A-B repeat, and there isn't one. The button now sends PotPlayer's own "undo A-B" command instead. In a test on a separate copy, all 4 players that were cleared stopped looping, and the 2 that weren't cleared kept looping.
 
 Four bookmark options were added: thumbnails, prompt before adding, show the list in the menu, and no auto delete. If PotPlayer is open, the program waits for it to close and then applies the settings.
+
+### 10. Selected videos
+
+**User:** Also add a way to select one video, or several.
+
+**Result:** the window now has two buttons, **Folder...** and **Videos...**. Selected videos that already have bookmarks are left alone.
+
+A test failed while another run was using the graphics card, because the topic model couldn't start. The program now waits and tries twice more before it skips a video.

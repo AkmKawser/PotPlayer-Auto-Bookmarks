@@ -22,6 +22,7 @@ VIDEO_TYPES = {".mp4", ".mkv", ".webm", ".avi", ".mov", ".m4v", ".flv", ".ts", "
 OLLAMA = "http://127.0.0.1:11434"
 PIECE_SECONDS = 1800   # long videos are read in 30-minute pieces to limit memory use
 WINDOW_CHARS = 16000   # how much transcript the AI reads at once
+RETRY_WAITS = (20, 60)  # seconds; the graphics card may be busy with another program
 MIN_LINES = 8          # fewer spoken lines than this is not enough to find topics
 
 
@@ -303,6 +304,17 @@ class Topics:
         if self.server:
             self.server.terminate()
 
+    def _ask(self, body):
+        for wait in (*RETRY_WAITS, None):
+            try:
+                reply = self._call("/api/chat", body, timeout=900)
+                return json.loads(reply["message"]["content"])["topics"]
+            except (OSError, ValueError, KeyError) as e:
+                if wait is None:
+                    raise Problem(f"the topic AI failed 3 times ({e}). Close other programs that use the "
+                                  "graphics card and run this again; the speech part is saved")
+            time.sleep(wait)
+
     def find(self, lines, duration, progress):
         gap, marks, previous = min_gap(duration), [], ""
         parts = windows(lines)
@@ -313,11 +325,7 @@ class Topics:
                     "keep_alive": 0 if final else "5m",
                     "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 3000},
                     "messages": [{"role": "user", "content": topic_prompt(lines, first, last, previous)}]}
-            try:
-                reply = self._call("/api/chat", body, timeout=900)
-                topics = json.loads(reply["message"]["content"])["topics"]
-            except (OSError, ValueError, KeyError) as e:
-                raise Problem(f"the topic AI did not give a usable answer ({type(e).__name__})")
+            topics = self._ask(body)
             for t in topics:
                 if first <= t["line"] < last:  # ignore line numbers the AI made up
                     marks.append((lines[t["line"]]["start"], t["title"]))
@@ -372,21 +380,31 @@ def choose_folder():
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser(description="Add PotPlayer bookmarks to every video in a folder.")
-    ap.add_argument("folder", nargs="?", help="folder or single video; leave out to choose in a window")
+    ap.add_argument("paths", nargs="*", help="folders or videos; leave out to choose a folder in a window")
+    ap.add_argument("--stdin", action="store_true", help="read the folders or videos from standard input, one per line")
     ap.add_argument("--lang", help="spoken language, such as bn or hi (default: detect for each video)")
     ap.add_argument("--model", default="gemma4:12b", help="Ollama model that finds the topics")
     args = ap.parse_args()
 
-    folder = args.folder or choose_folder()
-    if not folder:
+    if args.stdin:  # a long selection does not fit on a Windows command line
+        sys.stdin.reconfigure(encoding="utf-8")
+        args.paths += [line.strip() for line in sys.stdin if line.strip()]
+    targets = [pathlib.Path(p).resolve() for p in args.paths or [choose_folder()] if p]
+    if not targets:
         sys.exit("No folder chosen.")
-    target = pathlib.Path(folder).resolve()
-    if not target.exists():
-        sys.exit(f"Not found: {target}")
+    videos = []
+    for target in targets:
+        if not target.exists():
+            sys.exit(f"Not found: {target}")
+        found = find_videos(target)
+        if target.is_file() and not found:
+            print(f"  SKIP  {target.name}: not a supported video file")
+        elif target.is_file() and target.with_suffix(".pbf").exists():
+            print(f"  SKIP  {target.name}: already has bookmarks. To make new ones, delete its .pbf file first")
+        videos += [v for v in found if v not in videos]
 
-    videos = find_videos(target)
     todo = [v for v in videos if not v.with_suffix(".pbf").exists()]
-    print(f"{len(videos)} videos found, {len(videos) - len(todo)} already have bookmarks, {len(todo)} to do.\n")
+    print(f"{len(videos)} video{'s' * (len(videos) != 1)} found, {len(videos) - len(todo)} already have bookmarks, {len(todo)} to do.\n")
     if not todo:
         return 0
 

@@ -9,6 +9,8 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
+from auto_bookmarks import VIDEO_TYPES
+
 HERE = pathlib.Path(__file__).resolve().parent
 PYTHON = pathlib.Path(sys.executable).with_name("python.exe")
 LANGUAGES = {"Detect automatically": None, "Bangla": "bn", "Hindi": "hi", "English": "en"}
@@ -28,10 +30,15 @@ class App:
         box.pack(fill="x")
         box.columnconfigure(1, weight=1)
         self.folder, self.language = tk.StringVar(), tk.StringVar(value="Detect automatically")
-        ttk.Label(box, text="Folder").grid(row=0, column=0, sticky="w")
+        self.selected = []  # videos picked one by one, when there are several
+        ttk.Label(box, text="Videos").grid(row=0, column=0, sticky="w")
         ttk.Entry(box, textvariable=self.folder).grid(row=0, column=1, sticky="ew", padx=8)
-        self.browse = ttk.Button(box, text="Browse...", command=self.choose)
-        self.browse.grid(row=0, column=2)
+        row = ttk.Frame(box)
+        row.grid(row=0, column=2)
+        self.browse = ttk.Button(row, text="Folder...", command=self.choose)
+        self.browse.pack(side="left")
+        self.browse_file = ttk.Button(row, text="Videos...", command=self.choose_files)
+        self.browse_file.pack(side="left", padx=(6, 0))
         ttk.Label(box, text="Language").grid(row=1, column=0, sticky="w", pady=(8, 0))
         ttk.Combobox(box, textvariable=self.language, values=list(LANGUAGES), state="readonly", width=22).grid(
             row=1, column=1, sticky="w", padx=8, pady=(8, 0))
@@ -70,7 +77,19 @@ class App:
     def choose(self):
         folder = filedialog.askdirectory(title="Choose the folder with your videos")
         if folder:
+            self.selected = []
             self.folder.set(folder)
+
+    def choose_files(self):
+        types = " ".join("*" + t for t in sorted(VIDEO_TYPES))
+        videos = filedialog.askopenfilenames(title="Choose one or more videos (hold Ctrl or Shift)",
+                                             filetypes=[("Videos", types)])
+        if videos:
+            self.selected = list(videos)
+            self.folder.set(videos[0] if len(videos) == 1 else self.summary())
+
+    def summary(self):
+        return f"{len(self.selected)} videos selected in {os.path.dirname(self.selected[0])}"
 
     def bookmarks(self):
         folder = self.folder.get().strip().strip('"')
@@ -79,9 +98,12 @@ class App:
             folder = self.folder.get()
         if folder:
             code = LANGUAGES[self.language.get()]
-            self.run("auto_bookmarks.py", folder, *(["--lang", code] if code else []))
+            # if the box was edited by hand, what it says now counts, not the earlier selection
+            several = len(self.selected) > 1 and folder == self.summary()
+            self.run("auto_bookmarks.py", "--stdin", *(["--lang", code] if code else []),
+                     paths=self.selected if several else [folder])
 
-    def run(self, script, *args):
+    def run(self, script, *args, paths=()):
         if self.proc:
             return
         self.log.config(state="normal")
@@ -92,10 +114,15 @@ class App:
         self.total.set("All videos")
         self.busy(True)
         env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", POTPLAYER_HELPER="1")
-        self.proc = subprocess.Popen([str(PYTHON), str(HERE / script), *args], env=env, stdin=subprocess.DEVNULL,
+        self.proc = subprocess.Popen([str(PYTHON), str(HERE / script), *args], env=env, stdin=subprocess.PIPE,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8",
                                      errors="replace", creationflags=subprocess.CREATE_NO_WINDOW)
         threading.Thread(target=self.read, args=(self.proc,), daemon=True).start()
+        try:
+            self.proc.stdin.write("".join(p + "\n" for p in paths))
+            self.proc.stdin.close()
+        except OSError:
+            pass  # it already ended; its message is shown in the log
 
     def read(self, proc):
         for line in proc.stdout:
@@ -135,7 +162,7 @@ class App:
             self.now_bar["value"] = 0 if refused else 100
 
     def busy(self, on):
-        for b in (self.start, self.browse, self.apply, self.undo):
+        for b in (self.start, self.browse, self.browse_file, self.apply, self.undo):
             b.config(state="disabled" if on else "normal")
         self.stop_button.config(state="normal" if on else "disabled")
 

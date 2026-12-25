@@ -23,7 +23,7 @@ These are 6 of the 15 it made, in about 1.5 minutes on an RTX 2060 (12 GB).
 
 ## Features
 
-- Bookmarks a whole folder, including subfolders, with progress bars.
+- Bookmarks a whole folder, including subfolders, or only the videos you select, with progress bars.
 - Uses existing chapters when a video has them.
 - Never changes a video or overwrites an existing `.pbf` file.
 - Can be stopped and continued later; finished videos are skipped.
@@ -61,7 +61,7 @@ If you move the folder later, run `Install.bat` again. It won't download the mod
 
 ### Add bookmarks
 
-1. Choose your video folder.
+1. Click **Folder...** to choose a folder, or **Videos...** to select one or more videos (hold **Ctrl** or **Shift** to select several).
 2. Leave the language on **Detect automatically**, or choose it if detection gets it wrong.
 3. Click **Add bookmarks**.
 4. Open a video in PotPlayer and press **H** to see its bookmarks.

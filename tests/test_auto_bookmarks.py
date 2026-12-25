@@ -2,6 +2,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "src"))
 import auto_bookmarks as ab  # noqa: E402
@@ -61,6 +62,27 @@ class MadeUpLines(unittest.TestCase):
         t = ab.Topics("m")
         t._call = lambda *a, **k: {"message": {"content": '{"topics":[{"line":0,"title":"A"},{"line":999,"title":"Z"}]}'}}
         self.assertEqual(t.find([{"start": 5.0, "text": "hi"}] * 10, 600, lambda f: None), [(5.0, "A")])
+
+
+class Retry(unittest.TestCase):
+    def ask(self, failures):
+        t, calls = ab.Topics("m"), []
+
+        def call(*a, **k):
+            calls.append(1)
+            if len(calls) <= failures:
+                raise OSError("busy")
+            return {"message": {"content": '{"topics": []}'}}
+        t._call = call
+        with unittest.mock.patch.object(ab.time, "sleep"):
+            try:
+                t._ask({})
+                return len(calls), "ok"
+            except ab.Problem:
+                return len(calls), "problem"
+
+    def test_waits_and_tries_again_then_gives_up(self):
+        self.assertEqual([self.ask(n) for n in (0, 2, 3)], [(1, "ok"), (3, "ok"), (3, "problem")])
 
 
 if __name__ == "__main__":

@@ -20,7 +20,7 @@ Long videos are read in 30-minute pieces to limit memory use. Finished transcrip
 
 ## 3. Find the topics
 
-A local model (`gemma4:12b`, run by Ollama) reads the numbered lines and returns the line where each topic starts, plus a short title. It chooses line numbers rather than times, so it can't invent a time. Long transcripts are read in parts, and each part is told what the previous topic was.
+A local model (`gemma4:12b`, run by Ollama) reads the numbered lines and returns the line where each topic starts, plus a short title. It chooses line numbers rather than times, so it can't invent a time. Long transcripts are read in parts, and each part is told what the previous topic was. If the model fails, for example because another program is using the graphics card, the program waits and tries twice more.
 
 ## 4. Tidy up
 

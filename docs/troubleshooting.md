@@ -10,5 +10,5 @@
 | Bookmarks don't appear | Check that the `.pbf` file is in the same folder as the video and has the same name. Then close and reopen the video. |
 | Titles are about the wrong subject | The language may have been detected wrongly. Delete the `.pbf` file and the `cache` folder, choose the language, and run it again. |
 | "Too little speech to find topics" | The video is mostly music, gameplay or silence, so there is nothing to work from. |
-| Out of memory errors | Close games and other programs that use the graphics card. |
+| "The topic AI failed 3 times", or out of memory errors | Close games and other programs that use the graphics card, and don't run two copies of this program at once. Then run it again: the speech part is saved. |
 | A-B repeat is stuck on | Click **Apply settings** while PotPlayer is open, or press **Shift+[** and then **Shift+]** in PotPlayer. |
