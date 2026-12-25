@@ -63,3 +63,11 @@ How this project was planned and built. Requests were made in Bangla and English
 **User:** Publish it on GitHub as a public project, with proper documentation and folder structure, and keep a chat log.
 
 **Result:** added an installer, documentation, a diagram and this log.
+
+### 9. A-B repeat and bookmark options
+
+**User:** Also turn off A-B repeat, and set the options shown in a screenshot of PotPlayer's bookmark menu, all with the same click.
+
+**Result:** the first version looked for a saved setting that turns off A-B repeat, and there isn't one. The button now sends PotPlayer's own "undo A-B" command instead. In a test on a separate copy, all 4 players that were cleared stopped looping, and the 2 that weren't cleared kept looping.
+
+Four bookmark options were added: thumbnails, prompt before adding, show the list in the menu, and no auto delete. If PotPlayer is open, the program waits for it to close and then applies the settings.

@@ -44,8 +44,8 @@ class App:
 
         box = ttk.LabelFrame(main, text=" 2. PotPlayer settings ", padding=12)
         box.pack(fill="x", pady=12)
-        ttk.Label(box, text="Save bookmarks in .pbf files, and hide the 'Playback paused / resumed' messages.\n"
-                            "Close PotPlayer first.").pack(anchor="w")
+        ttk.Label(box, text="Turns off A-B repeat, sets the bookmark options, and hides 'Playback paused / resumed'.\n"
+                            "If PotPlayer is open, the rest is applied when you close it.").pack(anchor="w")
         row = ttk.Frame(box)
         row.pack(anchor="w", pady=(10, 0))
         self.apply = ttk.Button(row, text="Apply settings", style="Big.TButton",
@@ -145,7 +145,10 @@ class App:
             # /T also ends the helpers this run started, such as ffmpeg
             subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], capture_output=True,
                            creationflags=subprocess.CREATE_NO_WINDOW)
-            self.lines.put("Stopped. Finished videos keep their bookmarks; click Add bookmarks to continue.")
+            if "auto_bookmarks.py" in self.proc.args[1]:
+                self.lines.put("Stopped. Finished videos keep their bookmarks; click Add bookmarks to continue.")
+            else:
+                self.lines.put("Stopped. The settings were not changed.")
 
     def close(self):
         self.stop()

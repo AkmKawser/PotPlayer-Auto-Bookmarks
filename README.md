@@ -28,7 +28,7 @@ These are 6 of the 15 it made, in about 1.5 minutes on an RTX 2060 (12 GB).
 - Never changes a video or overwrites an existing `.pbf` file.
 - Can be stopped and continued later; finished videos are skipped.
 - Skips damaged or silent files, says why, and carries on.
-- Applies two useful PotPlayer settings with one click, and can undo them.
+- Turns off A-B repeat and applies useful PotPlayer settings with one click. The settings can be undone.
 
 ## What you need
 
@@ -70,11 +70,16 @@ To redo a video, delete its `.pbf` file and run it again.
 
 ### Apply PotPlayer settings
 
-Close PotPlayer, then click **Apply settings**. **Undo** restores the previous values.
+Click **Apply settings**. If PotPlayer is open, A-B repeat is turned off right away, and the rest is applied when you close PotPlayer. **Undo** restores the previous settings.
 
 | Setting | Effect |
 |---|---|
-| Save bookmarks in `.pbf` files | Bookmarks you add yourself are stored next to the video, not in the Windows registry |
+| Turn off A-B repeat | Clears the A and B points, so the video stops looping one section |
+| Store bookmarks into `.pbf` files | Bookmarks you add yourself are stored next to the video, not in the Windows registry |
+| View bookmarks as thumbnails | Shows a picture beside each bookmark |
+| Prompt before adding a bookmark | Lets you type a name when you press **P** |
+| Show the bookmark list in the menu | Lists the bookmarks in the **H** menu |
+| Do not auto delete the selected bookmarks | Keeps a bookmark after you use it |
 | Hide general messages | Removes the "Playback paused / resumed" text |
 
 ### Command line

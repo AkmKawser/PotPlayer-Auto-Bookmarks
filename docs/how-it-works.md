@@ -53,9 +53,13 @@ These are stored in the registry under `HKEY_CURRENT_USER\Software\DAUM\PotPlaye
 
 | Name | Value | Effect |
 |---|---|---|
-| `BookmarkSaveExternal` | 1 | Save bookmarks in `.pbf` files |
+| `BookmarkSaveExternal` | 1 | Store bookmarks into `.pbf` files |
+| `BookmarkUseThumbnail` | 1 | View bookmarks as thumbnails |
+| `BookmarkPromptAdd` | 1 | Prompt before adding a bookmark |
+| `BookmarkShowList` | 1 | Show the bookmark list in the menu |
+| `BookmarkAutoDelete` | 0 | Do not auto delete the selected bookmarks |
 | `MessageVisible` | 0 | Hide general messages |
 
-PotPlayer rewrites its settings when it closes, so the program refuses to change them while PotPlayer is open. The previous values are kept in `settings_backup.json` for **Undo**.
+PotPlayer rewrites its settings when it closes, so the program waits for it to close before changing them. The previous values are kept in `settings_backup.json` for **Undo**.
 
-There is no A-B repeat option, because no setting turned it off reliably in testing.
+A-B repeat is not a saved setting: it lasts until the points are cleared or PotPlayer closes. For each open PotPlayer window, the program sends PotPlayer's own "undo A-B" command (`WM_COMMAND` 10253). Setting new A and B points later turns it on again.
